@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#faf9f5">
-<title>Página não encontrada — ABS Holding</title>
+<title data-en="Page not found — ABS Holding">Página não encontrada — ABS Holding</title>
 <!-- 29/11: a página de erro (404) da versão do ar, gerada pelo ferramentas/montar.py como ar/404.html.
      Caminhos absolutos (/...) para funcionar em qualquer endereço errado. As fontes são as do site, em ar/fontes/. -->
 <link rel="icon" href="/favicon.ico" sizes="48x48">
@@ -15,7 +15,7 @@
 <style>@font-face{font-family: "Satoshi";src: url(/fontes/satoshi-300-900-normal.woff2) format("woff2");font-weight: 300 900;font-style: normal;font-display: swap}@font-face{font-family: "Gambetta";src: url(/fontes/gambetta-300-normal.woff2) format("woff2");font-weight: 300;font-style: normal;font-display: swap}:root{--fundo: #faf9f5;--texto: #000000;--azul: #3044ed;--serifa: "Gambetta",serif;--sans: "Satoshi",sans-serif;--lado: clamp(22px,4.6vw,84px)}*,*::before,*::after{box-sizing: border-box}html{-webkit-text-size-adjust: 100%}body{margin: 0;min-height: 100vh;min-height: 100dvh;padding: 48px var(--lado);display: flex;flex-direction: column;align-items: center;justify-content: center;gap: clamp(40px,5vw,64px);text-align: center;background: var(--fundo);color: var(--texto);font-family: var(--sans);font-weight: 300;-webkit-font-smoothing: antialiased;-moz-osx-font-smoothing: grayscale}::selection{background: var(--azul);color: #fff}.marca{display: block;color: var(--texto)}.marca svg{display: block;height: clamp(18px,2vw,26px);width: auto;max-width: 100%}h1{margin: 0;font-family: var(--serifa);font-weight: 300;font-size: clamp(34px,4.6vw,64px);line-height: 1.08;letter-spacing: -.012em}.voltar{display: inline-flex;align-items: center;min-height: 44px;color: var(--texto);text-decoration: underline;text-decoration-thickness: 1px;text-underline-offset: 7px;font-size: 12px;font-weight: 500;letter-spacing: .16em;text-transform: uppercase}.voltar:hover{color: var(--azul)}:focus-visible{outline: 2px solid var(--azul);outline-offset: 6px}</style>
 </head>
 <body>
-  <a class="marca" href="/" aria-label="ABS Holding — início"><svg fill="currentColor" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1172.58 120.91">
+  <a class="marca" href="/" aria-label="ABS Holding — início" data-en-aria="ABS Holding — home"><svg fill="currentColor" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1172.58 120.91">
   <g>
     <g>
       <g>
@@ -36,7 +36,13 @@
     </g>
   </g>
 </svg></a>
-  <h1>Página não encontrada</h1>
-  <a class="voltar" href="/">Voltar ao início</a>
+  <h1 data-en="Page not found">Página não encontrada</h1>
+  <a class="voltar" href="/" data-en="Back to home">Voltar ao início</a>
+<script>(function () { var l = null; try { l = localStorage.getItem('abs-idioma'); } catch (e) {}
+if (l !== 'pt' && l !== 'en') l = /^pt\b/i.test(navigator.language || 'pt') ? 'pt' : 'en';
+if (l !== 'en') return; document.documentElement.lang = 'en';
+Array.prototype.forEach.call(document.querySelectorAll('[data-en]'), function (e) { e.textContent = e.getAttribute('data-en'); });
+Array.prototype.forEach.call(document.querySelectorAll('[data-en-aria]'), function (e) { e.setAttribute('aria-label', e.getAttribute('data-en-aria')); });
+})();</script>
 </body>
 </html>

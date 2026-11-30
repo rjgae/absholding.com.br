@@ -21,9 +21,10 @@
     <button id="ajCfg" type="button">salvar configuração</button>
   </div>
 </div>
-<script>(function () { var M = {"nx":1401,"nt":91,"W":700.0,"F":{"min":-3.75,"max":45.75,"ini":0,"n":127491},"H":{"min":-25.200000000000003,"max":15.680000000000003,"ini":254982,"n":127491}};
+<link rel="preload" href="bloco.js" as="script">
+<script>(function () { var M = {"nx":1401,"nt":91,"W":700,"NUC":[[3,103],[122.5,189.5],[222,301],[313.5,388.5],[402,498],[516.5,588.5],[614.5,676.5]],"hmin":-31.5742244720459,"hmax":17.37215805053711,"tmin":-0.2832947373390198,"tmax":0.7439665198326111,"h0min":-25.200000762939453,"G":{"min":-31.55613899230957,"k":0.0032069932655530526},"F":{"min":-0.019466696307063103,"k":0.0025660094669140905}};
 fetch('malha.bin').then(function (r) { if (!r.ok) throw new Error('malha ' + r.status); return r.arrayBuffer(); }).then(function (b) {
-for (var k in M) if (M[k] && M[k].n) M[k].u16 = new Uint16Array(b, M[k].ini, M[k].n);
+M.bytes = new Uint8Array(b);
 window.MALHA = M; var s = document.createElement('script'); s.src = 'bloco.js';
 s.onload = function () { try { if (window.frameElement) window.frameElement.dispatchEvent(new Event('load')); } catch (_) {} };
 document.body.appendChild(s); }); })();</script>

@@ -1,8 +1,5 @@
 (function(){
 const D = window.MALHA, NX = D.nx, NT = D.nt, W = D.W; 
-function dec(q){ if(q.u16){ const u = q.u16, o = new Float32Array(u.length), k = (q.max-q.min)/65535; for(let i=0;i<u.length;i++) o[i] = q.min + u[i]*k; return o; } const s = atob(q.b64), n = s.length/2, o = new Float32Array(n), k = (q.max-q.min)/65535;
-for(let i=0;i<n;i++) o[i] = q.min + (s.charCodeAt(2*i) | (s.charCodeAt(2*i+1)<<8))*k; return o; }
-const F = dec(D.F), H0 = dec(D.H);
 const NC = NX-1; 
 
 
@@ -21,109 +18,19 @@ for(let k=0;k<oit;k++){ const px = base<<k, cel = W/px;
 s += a*vnoise(xd/cel, zd/cel + k*7.3, px, sem0 + k*11); n += a; a *= 0.5; } return s/n; }
 const DEPT = 110;
 
+let T = null;
+function terrenoT(){ if(!T){ T = new Float32Array(NT*NX);
+for(let t=0;t<NT;t++){ const zd = t/(NT-1)*DEPT; for(let i=0;i<NX;i++) T[t*NX+i] = fbm(i*0.5, zd, 5, 4, 40); } } return T; }
 
-const G = new Float32Array(NT*NX), T = new Float32Array(NT*NX);
-(function(){
-const sx = 4, rx = 12, kx = []; 
-for(let k=-rx;k<=rx;k++) kx.push(Math.exp(-k*k/(2*sx*sx)));
-const skx = kx.reduce((p,c)=>p+c,0);
-const st = 1.6, rt = 4, kt = []; 
-for(let k=-rt;k<=rt;k++) kt.push(Math.exp(-k*k/(2*st*st)));
-const B1 = new Float32Array(NT*NX), B2 = new Float32Array(NT*NX);
-for(let t=0;t<NT;t++){ const r = t*NX;
-for(let i=0;i<NC;i++){ let s = 0;
-for(let k=-rx;k<=rx;k++) s += kx[k+rx]*H0[r + ((i+k)%NC+NC)%NC];
-B1[r+i] = s/skx; }
-B1[r+NC] = B1[r]; }
-for(let t=0;t<NT;t++) for(let i=0;i<NX;i++){ let s = 0, n = 0;
-for(let k=-rt;k<=rt;k++){ const tt = t+k; if(tt<0||tt>=NT) continue; s += kt[k+rt]*B1[tt*NX+i]; n += kt[k+rt]; }
-B2[t*NX+i] = s/n; }
-for(let t=0;t<NT;t++){ const tn = t/(NT-1), zd = tn*DEPT;
-for(let i=0;i<NX;i++){ const xd = i*0.5;
 
-const w = 4.5*fbm(xd, zd, 6, 2, 3);
-let u = (xd + w)/0.5; u = ((u % NC)+NC)%NC; const a = Math.floor(u), f = u-a, b = (a+1)%NC;
-const h = B2[t*NX+a]*(1-f) + B2[t*NX+b]*f;
-
-const c = 0.5 + 0.1*fbm(xd, 0, 4, 2, 21), d = Math.abs(tn - c);
-let e = Math.min(1, Math.max(0, (d - 0.13)/0.37)); e = e*e*(3-2*e);
-G[t*NX+i] = 1.45*h*(0.14 + 0.86*(1-e));
-
-T[t*NX+i] = fbm(xd, zd, 5, 4, 40);
-} }
+const G = new Float32Array(NT*NX), F = new Float32Array(NT*NX), NUC = D.NUC, hmin = D.hmin, hmax = D.hmax, tmin = D.tmin, tmax = D.tmax, h0min = D.h0min;
+(function(){ const u = D.bytes, n = NT*NC, q = new Int32Array(NT*NX);
+[[G, D.G, 0], [F, D.F, 2*n]].forEach(([A, m, o]) => { let k = o;
+for(let t=0;t<NT;t++){ const r = t*NX; for(let i=0;i<NC;i++,k++){ const p = r + i, z = u[k] | (u[k+n]<<8), d = (z >>> 1) ^ -(z & 1);
+q[p] = d + (i ? q[p-1] : 0) + (t ? q[p-NX] : 0) - (i && t ? q[p-NX-1] : 0); A[p] = m.min + q[p]*m.k; }
+q[r+NC] = q[r]; A[r+NC] = A[r]; } });
 })();
 const H = G;
-
-
-const NUC = (function(){
-const occ = new Uint8Array(NC);
-for(let i=0;i<NC;i++){ let m = 0;
-for(let t=0;t<NT;t++) m = Math.max(m, Math.abs(G[t*NX+i]), Math.abs(F[t*NX+i] - t/(NT-1)*42));
-occ[i] = m > 0.02 ? 1 : 0; }
-const nu = Array.from({length:7}, () => [Infinity, -Infinity]);
-let st = -1;
-for(let i=0;i<=NC;i++){ const o = i < NC && occ[i];
-if(o && st < 0) st = i;
-if(!o && st >= 0){ const a = st*0.5, b = (i-1)*0.5, k = Math.min(6, Math.floor((a+b)/2/(W/7)));
-nu[k][0] = Math.min(nu[k][0], a); nu[k][1] = Math.max(nu[k][1], b); st = -1; } }
-nu.forEach((n, k) => { if(!(n[0] <= n[1])) { n[0] = n[1] = (k+0.5)*W/7; } });
-return nu;
-})();
-
-let hmin = 1e9, hmax = -1e9; for(const v of G){ hmin = Math.min(hmin, v); hmax = Math.max(hmax, v); }
-
-
-
-(function(){
-const ss = (a, b, v) => { let e = Math.min(1, Math.max(0, (v-a)/(b-a))); return e*e*(3-2*e); };
-const gs = (v, s) => Math.exp(-v*v/(2*s*s));
-const env = (xd, tn, piso) => { const c = 0.5 + 0.1*fbm(xd, 0, 4, 2, 21), d = Math.abs(tn - c);
-const e = ss(0.13, 0.5, d); return piso + (1-piso)*(1-e); };
-
-
-
-const PT1 = [[0, 0], [0.1, 1.5], [0.33, 6.5], [0.42, 4.2], [0.64, 10.5], [0.72, 8.2], [0.9, 15.5], [1, 0]];
-const FORMAS = [
-{ p: 0, f(x, a, b, tn){ const u = Math.min(1, Math.max(0, (x-a)/(b-a))); let k = 0; 
-while(k < PT1.length-2 && u > PT1[k+1][0]) k++;
-const [u0, h0] = PT1[k], [u1, h1] = PT1[k+1], s = (u-u0)/(u1-u0);
-return h0 + (h1-h0)*(1 - Math.cos(Math.PI*s))/2; } },
-{ p: 4, f(x, a, b, tn){ const zd = tn*DEPT, r = Math.hypot(x - (a - 18), zd - DEPT/2);
-return 5.5*Math.cos(2*Math.PI*r/27)*gs(x - (a+b)/2, 24)*(1.25 - 0.5*(x-a)/(b-a)); } },
-{ p: 5, f(x, a, b, tn){ const xc = (a+b)/2, w = 4.5 + 19*(1-tn);
-return 7.5*(gs(x-xc-w, 5) + gs(x-xc+w, 5)) - 2.5*gs(x-xc, Math.max(3, w*0.45))*(1-tn); }, piso: 0.55 },
-];
-for(const fm of FORMAS){ const a = NUC[fm.p][0], b = NUC[fm.p][1];
-const i0 = Math.ceil(a/0.5), i1 = Math.floor(b/0.5);
-for(let t=0;t<NT;t++){ const tn = t/(NT-1), zd = tn*DEPT;
-for(let i=i0;i<=i1;i++){ const xd = i*0.5, w = 3*fbm(xd, zd, 6, 2, 3);
-const borda = ss(0, 8, xd - a)*ss(0, 8, b - xd);
-G[t*NX+i] = 1.45*fm.f(xd + w, a, b, tn)*env(xd, tn, fm.piso === undefined ? 0.14 : fm.piso)*borda;
-F[t*NX+i] = tn*42; 
-} }
-if(i0 === 0) for(let t=0;t<NT;t++) G[t*NX+NC] = G[t*NX]; 
-}
-})();
-
-
-
-(function(){
-const sg = 7/0.5, rk = Math.ceil(3*sg), K = [];
-for(let k=-rk;k<=rk;k++) K.push(Math.exp(-k*k/(2*sg*sg)));
-const sk = K.reduce((p,c)=>p+c,0);
-const BD = []; NUC.forEach(n => BD.push(n[0], n[1]));
-const lin = new Float32Array(NC), wt = new Float32Array(NC);
-for(let t=0;t<NT;t++){ const r = t*NX, zd = t/(NT-1)*DEPT;
-wt.fill(0);
-BD.forEach((b0, j) => { const b = b0 + 5*fbm(b0, zd, 6, 2, 71 + j), Z = 12*(1 + 0.3*fbm(b0 + 50, zd, 6, 2, 91 + j));
-for(let i=0;i<NC;i++){ let d = i*0.5 - b; d -= Math.round(d/W)*W; if(Math.abs(d) > 3*Z) continue;
-wt[i] = Math.max(wt[i], Math.exp(-(d/Z)*(d/Z))); } });
-for(let i=0;i<NC;i++) lin[i] = G[r+i];
-for(let i=0;i<NC;i++){ if(wt[i] < 1e-3) continue; let s = 0;
-for(let k=-rk;k<=rk;k++) s += K[k+rk]*lin[((i+k)%NC+NC)%NC];
-G[r+i] = lin[i] + wt[i]*(s/sk - lin[i]); }
-G[r+NC] = G[r]; }
-})();
 
 const DEP = 110, HS = 1.4; 
 const L0 = 230, LMAX = 600; 
@@ -142,8 +49,6 @@ function rgba(c, a){ return "rgba(" + [1,3,5].map(i => parseInt(c.slice(i, i+2),
 const NOMES = ["mercado financeiro","imobiliário","hospitalidade","recursos naturais","comunicação","tecnologia","infraestrutura"];
 
 const TAMP = 4, TMAXK = 2;
-let tmin = 1e9, tmax = -1e9; for(const v of T){ tmin = Math.min(tmin, v); tmax = Math.max(tmax, v); }
-let h0min = 1e9; for(const v of H0) h0min = Math.min(h0min, v);
 const YBASE0 = h0min*HS - 22; 
 let YBASE = YBASE0; 
 
@@ -300,8 +205,8 @@ const NZ1 = 700, NZ2 = 140;
 let sem = 20261126 >>> 0;
 function rnd(){ sem = (Math.imul(sem, 1664525) + 1013904223) >>> 0; return sem/4294967296*2 - 1; }
 const R1 = new Float32Array(NT*NZ1), R2 = new Float32Array(NT*NZ2);
-for(let i=0;i<R1.length;i++) R1[i] = rnd();
-for(let i=0;i<R2.length;i++) R2[i] = rnd();
+let temRuido = false;
+function prepRuido(){ if(temRuido) return; temRuido = true; for(let i=0;i<R1.length;i++) R1[i] = rnd(); for(let i=0;i<R2.length;i++) R2[i] = rnd(); }
 function ruido(t, xd){
 const u = ((xd % W) + W) % W; let i = Math.floor(u), f = u - i; f = f*f*(3-2*f);
 const a = R1[t*NZ1 + i]*(1-f) + R1[t*NZ1 + (i+1)%NZ1]*f;
@@ -309,7 +214,7 @@ const v = u/5; let j = Math.floor(v), g = v - j; g = g*g*(3-2*g);
 const b = R2[t*NZ2 + j%NZ2]*(1-g) + R2[t*NZ2 + (j+1)%NZ2]*g;
 return a*0.65 + b*0.35;
 }
-function ruidoT(tf, xd){ const t = Math.floor(tf), f = tf - t; return f === 0 ? ruido(t, xd) : ruido(t, xd)*(1-f) + ruido(t+1, xd)*f; }
+function ruidoT(tf, xd){ prepRuido(); const t = Math.floor(tf), f = tf - t; return f === 0 ? ruido(t, xd) : ruido(t, xd)*(1-f) + ruido(t+1, xd)*f; }
 
 
 
@@ -395,7 +300,7 @@ function ponto(tf, xd, x, xt){
 const wb = WB, xb = XB;
 const h = wb > 0 ? amostraT(H, tf, xd)*(1 - wb) + amostraT(H, tf, xb)*wb : amostraT(H, tf, xd);
 let y = (KR === 1 ? h : hmin + (h-hmin)*KR)*HS;
-if(KT > 0) y += KT*amostraT(T, tf, xt)*HS;
+if(KT > 0) y += KT*amostraT(terrenoT(), tf, xt)*HS;
 if(AMP > 0) y += AMP*ruidoT(tf, xt);
 if(WA > 0) y += WA*onda(x, tf);
 if(RELV) y += wb > 0 ? relevos(xd, tf)*(1 - wb) + relevos(xb, tf)*wb : relevos(xd, tf);
@@ -428,8 +333,63 @@ corta(-sa*sp, Math.min(y0, y1) - zy, Math.max(y0, y1) + zy, (-M - oy)/esc, (Hc +
 if(hi < lo){ CS0 = 0; CS1 = Math.min(1, NS - 1); return; } 
 CS0 = Math.max(0, Math.min(NS - 2, Math.floor((lo + L/2)/DX) - 1)); CS1 = Math.min(NS - 1, Math.max(CS0 + 1, Math.ceil((hi + L/2)/DX) + 1));
 }
+
+
+
+const RNT = REL.length;
+function novasColunas(N){ const c = { X: new Float64Array(N), WB: new Float64Array(N), EM: new Float64Array(N), EX: new Float64Array(N*RNT), N,
+I: new Int32Array(N), J: new Int32Array(N), Q: new Float64Array(N), I2: new Int32Array(N), J2: new Int32Array(N), Q2: new Float64Array(N),
+E0: new Int32Array(RNT), E1: new Int32Array(RNT), S: [], C: [], Y: new Float64Array(N), Z: new Float64Array(N) };
+for(let k=0;k<3;k++){ c.S.push(new Float64Array(N)); c.C.push(new Float64Array(N)); } return c; }
+const COLF = novasColunas(NSMAX), COLT = novasColunas(MMAX);
+let RAPIDO = false;
+function prepColuna(c, s, x, v){ c.X[s] = x; const xd = xdDe(v), wb = WB, xb = XB;
+let u = xd/0.5; u = ((u % NC) + NC) % NC; let i = Math.floor(u); c.I[s] = i; c.J[s] = (i+1) % NC; c.Q[s] = u - i; c.WB[s] = wb;
+if(wb > 0){ u = xb/0.5; u = ((u % NC) + NC) % NC; i = Math.floor(u); c.I2[s] = i; c.J2[s] = (i+1) % NC; c.Q2[s] = u - i; }
+if(WA > 0) for(let k=0;k<3;k++){ const a = OX[k]*x - OP[k]; c.S[k][s] = OD[k][3]*Math.sin(a); c.C[k][s] = OD[k][3]*Math.cos(a); }
+if(MI > 0.002){ const dx = x - MX; c.EM[s] = Math.exp(-dx*dx*MR); }
+if(RELV) for(let j=0;j<RNT;j++){ if(REL[j].i >= RELN) continue;
+const e = wb > 0 ? expRel(j, xd)*(1 - wb) + expRel(j, xb)*wb : expRel(j, xd); c.EX[j*c.N + s] = e;
+if(e !== 0){ if(s < c.E0[j]) c.E0[j] = s; c.E1[j] = s; } } }
+let RELN = 0;
+function expRel(j, xd){ const q = REL[j]; let dx = xd - q.x; if(dx > W/2) dx -= W; else if(dx < -W/2) dx += W;
+return dx > 40 || dx < -40 ? 0 : Math.exp(-dx*dx*q.k); }
+function limparColunas(c){ c.E0.fill(1e9); c.E1.fill(-1); }
+
+function alturas(c, a, b, tf){
+const t = Math.floor(tf), f = tf - t, g = 1 - f, r0 = t*NX, r1 = f === 0 ? r0 : r0 + NX, Y = c.Y, Z = c.Z, I = c.I, J = c.J, Q = c.Q, WBc = c.WB;
+const tn = tf/(NT-1), zb = tn*42, zw = Math.min(1, 5*Math.min(tn, 1 - tn)), zk = DEP/42, zf = DEP/2, kr = KR === 1;
+for(let s=a;s<=b;s++){ const i = I[s], j = J[s], q = Q[s], p = 1 - q, w = WBc[s];
+let h = (H[r0+i]*p + H[r0+j]*q)*g + (H[r1+i]*p + H[r1+j]*q)*f, z = (F[r0+i]*p + F[r0+j]*q)*g + (F[r1+i]*p + F[r1+j]*q)*f;
+if(w > 0){ const i2 = c.I2[s], j2 = c.J2[s], q2 = c.Q2[s], p2 = 1 - q2, n = 1 - w;
+h = h*n + ((H[r0+i2]*p2 + H[r0+j2]*q2)*g + (H[r1+i2]*p2 + H[r1+j2]*q2)*f)*w;
+z = z*n + ((F[r0+i2]*p2 + F[r0+j2]*q2)*g + (F[r1+i2]*p2 + F[r1+j2]*q2)*f)*w; }
+Y[s] = (kr ? h : hmin + (h - hmin)*KR)*HS; Z[s] = (zb + (z - zb)*zw)*zk - zf; }
+const zz = tf*DEP/(NT-1);
+if(WA > 0){ const a0 = OZ[0]*zz, a1 = OZ[1]*zz, a2 = OZ[2]*zz, c0 = WA*Math.cos(a0), s0 = WA*Math.sin(a0), c1 = WA*Math.cos(a1), s1 = WA*Math.sin(a1),
+c2 = WA*Math.cos(a2), s2 = WA*Math.sin(a2), S0 = c.S[0], S1 = c.S[1], S2 = c.S[2], C0 = c.C[0], C1 = c.C[1], C2 = c.C[2];
+for(let s=a;s<=b;s++) Y[s] += S0[s]*c0 + C0[s]*s0 + S1[s]*c1 + C1[s]*s1 + S2[s]*c2 + C2[s]*s2; }
+if(RELV) for(let j=0;j<RNT;j++){ const q = REL[j]; if(q.i >= RELN || c.E1[j] < 0) continue;
+const dz = zz - q.z, e = q.h*Math.exp(-dz*dz*q.k); if(Math.abs(e) < 1e-9) continue;
+const ek = e*hmax*HS, o = j*c.N, EX = c.EX, n1 = Math.min(b, c.E1[j]);
+for(let s=Math.max(a, c.E0[j]);s<=n1;s++) Y[s] += ek*EX[o+s]; }
+const piso = YBASE + 2, mo = MI > 0.002, dm = (tf - MT)*DEP/(NT-1), em = mo ? MI*MK*Math.exp(-dm*dm*MR) : 0, EM = c.EM, CV_ = CVAL, vale = CV_ > 0.01;
+for(let s=a;s<=b;s++){ let y = Y[s];
+if(y < 0) y = vale ? -CV_*Math.tanh(-y/CV_) : 0; 
+if(mo) y += em*EM[s];
+Y[s] = y < piso ? piso : y; }
+}
+function prepFileiras(off){ RAPIDO = !(KT > 0) && !(AMP > 0); if(!RAPIDO) return; RELN = RELV ? Math.round(A.relevos) - 1 : 0;
+limparColunas(COLF); for(let s=CS0;s<=CS1;s++){ const x = -L/2 + s*DX; prepColuna(COLF, s, x, x + L/2 + off); } }
 function fileira(b, tf, off){
 if(b < BT.length) BT[b] = tf;
+if(RAPIDO){
+alturas(COLF, CS0, CS1, tf);
+const X = COLF.X, Y = COLF.Y, Z = COLF.Z, o = b*NS, yb = YBASE;
+for(let s=CS0;s<=CS1;s++){ const x = X[s], y = Y[s], z = Z[s], x1 = x*ca + z*sa, z1 = -x*sa + z*ca, k = o + s; let f = esc, h = esc;
+if(KP){ f = esc/Math.max(0.15, 1 - (y*sp + z1*cp)*KP); h = esc/Math.max(0.15, 1 - (yb*sp + z1*cp)*KP); }
+SX[k] = ox + f*x1; SY[k] = oy - f*(y*cp - z1*sp); YW[k] = y; BX[k] = ox + h*x1; BY[k] = oy - h*(yb*cp - z1*sp); }
+return; }
 for(let s=CS0;s<=CS1;s++){ const x = -L/2 + s*DX, v = x + L/2 + off;
 ponto(tf, xdDe(v), x, xtDe(v));
 projQ(x, PY, PZ); const k = b*NS+s; SX[k] = ox+esc*QX; SY[k] = oy+esc*QY; YW[k] = PY;
@@ -447,10 +407,17 @@ while(r < NR && ROWS[r] < t){ ZS[nz] = ROWS[r]; ZL[nz++] = 1; r++; }
 if(r < NR && ROWS[r] === t){ ZS[nz] = t; ZL[nz++] = 1; r++; } else { ZS[nz] = t; ZL[nz++] = 0; } }
 for(let j=0;j<nz;j++) fileira(j, ZS[j], off);
 const m = Math.min(MMAX, ntrans()), rp = Math.max(0.25, A.ponto/2);
+if(RAPIDO){ limparColunas(COLT); for(let c=0;c<m;c++){ const x = -L/2 + c*L/(m-1); prepColuna(COLT, c, x, x + L/2 + off); }
+const X = COLT.X, Y = COLT.Y, Z = COLT.Z;
+for(let j=0;j<nz;j++){ if(pts && !ZL[j]) continue; alturas(COLT, 0, m - 1, ZS[j]);
+for(let c=0;c<m;c++){ const x = X[c], y = Y[c], z = Z[c], x1 = x*ca + z*sa, z1 = -x*sa + z*ca, k = c*nz + j;
+const f = KP ? esc/Math.max(0.15, 1 - (y*sp + z1*cp)*KP) : esc; TX[k] = ox + f*x1; TY[k] = oy - f*(y*cp - z1*sp); } } }
+else {
 for(let c=0;c<m;c++){ const x = -L/2 + c*L/(m-1), v = x + L/2 + off; TCX[c] = x; TCD[c] = xdDe(v); TWB[c] = WB; TXB[c] = XB; TCT[c] = xtDe(v); } 
 
 for(let j=0;j<nz;j++){ const tf = ZS[j]; if(pts && !ZL[j]) continue; 
 for(let c=0;c<m;c++){ const x = TCX[c]; WB = TWB[c]; XB = TXB[c]; ponto(tf, TCD[c], x, TCT[c]); projQ(x, PY, PZ); const k = c*nz+j; TX[k] = ox+esc*QX; TY[k] = oy+esc*QY; } }
+}
 ctx.fillStyle = FUNDO;
 for(let i=0;i<nz;i++){ const j = ida ? i : nz-1-i, jn = ida ? j+1 : j-1, jp = ida ? j-1 : j+1;
 if(i < nz-1 && !A.vazado){ const a = j*NS, b = jn*NS; ctx.beginPath(); ctx.moveTo(SX[a],SY[a]);
@@ -473,6 +440,7 @@ return nz;
 
 
 
+let GR = new Float64Array(4096), EXX = 0, EYY = 0;
 function curvas(off, ida, lw){
 const nz = NT;
 for(let j=0;j<nz;j++) fileira(j, j, off);
@@ -481,34 +449,36 @@ for(let j=0;j<nz;j++) fileira(j, j, off);
 const efe = Math.max(Math.min(1, A.relevo), Math.min(1, A.terreno));
 const dl = Math.max(0.05, (hmax-hmin)*HS*Math.max(0.15, efe)/Math.max(2, A.ncurvas)), lf = lw*0.75, lg = lw*1.7;
 const chao = Math.max(0, 1 - efe/0.6), passoChao = Math.max(1, Math.round(nz/Math.max(2, A.ncurvas)*1.5));
-let pf = null, pg = null;
-const E = (p, q, lv, P) => { const f = (lv - YW[p])/(YW[q] - YW[p]); P.push(SX[p] + f*(SX[q]-SX[p]), SY[p] + f*(SY[q]-SY[p])); };
-const Q = [];
+
+let ng = 0;
+const E = (p, q, lv) => { const f = (lv - YW[p])/(YW[q] - YW[p]); EXX = SX[p] + f*(SX[q]-SX[p]); EYY = SY[p] + f*(SY[q]-SY[p]); };
+const TR2 = (p, q, r, s, lv, grossa) => { E(p, q, lv); const x = EXX, y = EYY; E(r, s, lv);
+if(grossa){ if(ng + 4 > GR.length){ const n = new Float64Array(GR.length*2); n.set(GR); GR = n; } GR[ng] = x; GR[ng+1] = y; GR[ng+2] = EXX; GR[ng+3] = EYY; ng += 4; }
+else { ctx.moveTo(x, y); ctx.lineTo(EXX, EYY); } };
 for(let i=0;i<nz;i++){ const j = ida ? i : nz-1-i, jp = ida ? j-1 : j+1, a = j*NS, e = a+NS-1, pa = jp*NS, pe = pa+NS-1;
 if(i > 0){
-pf = new Path2D(); pg = new Path2D();
+ng = 0; ctx.beginPath();
 for(let s=0;s<NS-1;s++){ const c0 = pa+s, c1 = pa+s+1, c2 = a+s+1, c3 = a+s; 
 const h0 = YW[c0], h1 = YW[c1], h2 = YW[c2], h3 = YW[c3];
-const lo = Math.min(h0, h1, h2, h3), hi = Math.max(h0, h1, h2, h3);
+let lo = h0, hi = h0; if(h1 < lo) lo = h1; else if(h1 > hi) hi = h1; if(h2 < lo) lo = h2; else if(h2 > hi) hi = h2; if(h3 < lo) lo = h3; else if(h3 > hi) hi = h3;
 for(let k = Math.ceil(lo/dl); k*dl <= hi; k++){ const lv = k*dl + 1e-4;
 const cs = (h0 >= lv ? 1 : 0) | (h1 >= lv ? 2 : 0) | (h2 >= lv ? 4 : 0) | (h3 >= lv ? 8 : 0);
 if(cs === 0 || cs === 15) continue;
-Q.length = 0;
-const meio = (h0+h1+h2+h3)/4 >= lv;
+const gr = k % 5 === 0, meio = (h0+h1+h2+h3)/4 >= lv;
 switch(cs){
-case 1: case 14: E(c3, c0, lv, Q); E(c0, c1, lv, Q); break;
-case 2: case 13: E(c0, c1, lv, Q); E(c1, c2, lv, Q); break;
-case 3: case 12: E(c3, c0, lv, Q); E(c1, c2, lv, Q); break;
-case 4: case 11: E(c1, c2, lv, Q); E(c2, c3, lv, Q); break;
-case 6: case 9: E(c0, c1, lv, Q); E(c2, c3, lv, Q); break;
-case 7: case 8: E(c3, c0, lv, Q); E(c2, c3, lv, Q); break;
-case 5: if(meio){ E(c0, c1, lv, Q); E(c1, c2, lv, Q); E(c2, c3, lv, Q); E(c3, c0, lv, Q); } else { E(c3, c0, lv, Q); E(c0, c1, lv, Q); E(c1, c2, lv, Q); E(c2, c3, lv, Q); } break;
-case 10: if(meio){ E(c3, c0, lv, Q); E(c0, c1, lv, Q); E(c1, c2, lv, Q); E(c2, c3, lv, Q); } else { E(c0, c1, lv, Q); E(c1, c2, lv, Q); E(c2, c3, lv, Q); E(c3, c0, lv, Q); } break;
+case 1: case 14: TR2(c3, c0, c0, c1, lv, gr); break;
+case 2: case 13: TR2(c0, c1, c1, c2, lv, gr); break;
+case 3: case 12: TR2(c3, c0, c1, c2, lv, gr); break;
+case 4: case 11: TR2(c1, c2, c2, c3, lv, gr); break;
+case 6: case 9: TR2(c0, c1, c2, c3, lv, gr); break;
+case 7: case 8: TR2(c3, c0, c2, c3, lv, gr); break;
+case 5: if(meio){ TR2(c0, c1, c1, c2, lv, gr); TR2(c2, c3, c3, c0, lv, gr); } else { TR2(c3, c0, c0, c1, lv, gr); TR2(c1, c2, c2, c3, lv, gr); } break;
+case 10: if(meio){ TR2(c3, c0, c0, c1, lv, gr); TR2(c1, c2, c2, c3, lv, gr); } else { TR2(c0, c1, c1, c2, lv, gr); TR2(c2, c3, c3, c0, lv, gr); } break;
 }
-const P = (k % 5 === 0) ? pg : pf;
-for(let n=0;n<Q.length;n+=4){ P.moveTo(Q[n], Q[n+1]); P.lineTo(Q[n+2], Q[n+3]); }
 } }
-ctx.lineWidth = lf; ctx.stroke(pf); ctx.lineWidth = lg; ctx.stroke(pg); ctx.lineWidth = lw;
+ctx.lineWidth = lf; ctx.stroke();
+if(ng){ ctx.beginPath(); for(let n=0;n<ng;n+=4){ ctx.moveTo(GR[n], GR[n+1]); ctx.lineTo(GR[n+2], GR[n+3]); } ctx.lineWidth = lg; ctx.stroke(); }
+ctx.lineWidth = lw;
 if(chao > 0.01 && j % passoChao === 0){ const ga = ctx.globalAlpha; ctx.globalAlpha = ga*chao; ctx.lineWidth = lf; 
 ctx.beginPath(); ctx.moveTo(SX[a],SY[a]); for(let s=1;s<NS;s++) ctx.lineTo(SX[a+s],SY[a+s]); ctx.stroke(); ctx.globalAlpha = ga; ctx.lineWidth = lw; }
 if(A.cubo){ ctx.beginPath(); ctx.moveTo(SX[pa],SY[pa]); ctx.lineTo(SX[a],SY[a]); ctx.stroke(); } 
@@ -562,6 +532,7 @@ const ida = ca >= 0;
 let NB = NR; 
 ctx.fillStyle = FUNDO;
 faixaVisivel(); if(A.vista !== "linhas" || A.malha){ CS0 = 0; CS1 = NS - 1; }
+prepFileiras(off);
 if(A.vista === "curvas") NB = curvas(off, ida, ctx.lineWidth);
 else if(A.vista === "pontos") NB = malha(off, ida, true);
 else if(A.malha) NB = malha(off, ida);
@@ -638,6 +609,13 @@ let pausado = parado;
 
 
 
+
+
+let PASSO = 14, mCusto = 0, mVao = 16.7, nQ = 0, tentar = 0, espera = 8000;
+function ritmo(vao, ts){
+if(PASSO > 20){ if(ts > tentar){ PASSO = 14; mCusto = 0; mVao = 16.7; nQ = 0; } return; }
+if(vao < 250) mVao += (vao - mVao)*0.05; nQ++;
+if(nQ > 30 && (mCusto > 11 || mVao > 23)){ PASSO = 31; tentar = ts + espera; espera = Math.min(128000, espera*2); } }
 let oculto = false, soCorre = false, tq = -1e9;
 
 
@@ -650,8 +628,9 @@ raf = 0; ultLaco = performance.now();
 if(oculto || document.hidden){ ant = null; return; }
 if(foraDeCena()){ if(!limpo){ ctx.setTransform(1,0,0,1,0,0); ctx.clearRect(0,0,cv.width,cv.height); limpo = true; } ant = null; return; }
 limpo = false;
-if(ctx === ctxTela && ts - tq < 31){ pedir(); return; } 
-tq = ts;
+
+if(ctx === ctxTela && ts - tq < PASSO){ pedir(); return; }
+ritmo(ts - tq, ts); tq = ts;
 const dt = ant !== null ? (ts-ant)/1000 : 0;
 
 
@@ -663,9 +642,11 @@ const indo = passoPeca(Math.min(0.1, dt)) | passoEstado(Math.min(0.1, dt));
 if(ondula) tOnda += Math.min(0.1, dt)*VIVO;
 ant = (!corre && ab === abAlvo && !ondula && RS === SA && !indo) ? null : ts;
 if(ab !== abAlvo){ const d = Math.min(0.1, dt)/0.32; ab = abAlvo > ab ? Math.min(abAlvo, ab + d) : Math.max(abAlvo, ab - d); enquadrar(); }
-const mexe = passoMouse(), rola = passoRolagem(Math.min(0.1, dt));
+const mexe = passoMouse(dt > 0 ? Math.min(0.1, dt) : 1/60), rola = passoRolagem(Math.min(0.1, dt));
 off = mostrada(pos);
-quadro(off);
+
+if(jaFez && performance.now() - jaEm < 12){ jaFez = false; pedir(); }
+else { jaFez = false; const t1 = performance.now(); quadro(off); mCusto += (performance.now() - t1 - mCusto)*0.08; }
 soCorre = !mexe && !rola && !indo && ab === abAlvo && !painelVisto();
 if(corre || ab !== abAlvo || ondula || mexe || rola || indo) pedir();
 }
@@ -678,7 +659,8 @@ function pedir(){ if(!raf) raf = requestAnimationFrame(laco); }
 
 
 let ultLaco = -1e9;
-function tique(){ if(!raf) return; const t = performance.now(); if(t - ultLaco < 34) return;
+let jaFez = false, jaEm = -1e9;
+function tique(){ if(!raf) return; const t = performance.now(); if(t - ultLaco < (PASSO > 20 ? 34 : 20)) return;
 cancelAnimationFrame(raf); raf = 0; ultLaco = t; laco(t); }
 
 
@@ -690,10 +672,11 @@ if(d < melhor){ melhor = d; bb = b; bs = s; } } }
 const raio = Math.max(40, esc*24);
 return bb < 0 || melhor > raio*raio ? null : { x: -L/2 + bs*DX, t: BT[bb] };
 }
-function passoMouse(){
+function passoMouse(dt){ 
+const km = 1 - Math.pow(0.82, dt*30), ki = 1 - Math.pow(0.93, dt*30);
 const alvoI = MAlvo && A.mouse > 0 ? 1 : 0;
-if(MAlvo){ if(MI < 0.01){ MX = MAlvo.x; MT = MAlvo.t; } else { MX += (MAlvo.x - MX)*0.18; MT += (MAlvo.t - MT)*0.18; } }
-MI += (alvoI - MI)*0.07; if(Math.abs(alvoI - MI) < 0.003) MI = alvoI;
+if(MAlvo){ if(MI < 0.01){ MX = MAlvo.x; MT = MAlvo.t; } else { MX += (MAlvo.x - MX)*km; MT += (MAlvo.t - MT)*km; } }
+MI += (alvoI - MI)*ki; if(Math.abs(alvoI - MI) < 0.003) MI = alvoI;
 return MI !== alvoI || (!!MAlvo && (Math.abs(MAlvo.x - MX) > 0.05 || Math.abs(MAlvo.t - MT) > 0.005));
 }
 function ponteiro(x, y){ if(FRZ || !isFinite(x) || !isFinite(y)) return; MP = { x, y }; MAlvo = mirar(); pedir(); }
@@ -836,7 +819,10 @@ function comprimento(v){ pos += L/2 - v/2; L = v; NS = Math.round(L/DX)+1; }
 function valor(k){ return k === "linhas" ? (A.linhas === null ? linhasPadrao() : A.linhas) : k === "ntrans" ? ntrans() : A[k]; }
 
 function distancia(k){ const c = pos + L/2, q = Math.floor((c - A0)/WV), x = v2d(c); vaos(k); pos = q*WV + d2v(x) - L/2; }
-function atualizar(){ for(const k in EL){ const v = valor(k); EL[k].inp.value = EL[k].c.inv ? 1 - v : v; EL[k].out.textContent = EL[k].c.fmt(v); }
+
+let atuT = 0;
+function atualizar(){ if(noSite()){ if(!atuT) atuT = setTimeout(() => { atuT = 0; atualizarJa(); }, 400); return; } atualizarJa(); }
+function atualizarJa(){ for(const k in EL){ const v = valor(k); EL[k].inp.value = EL[k].c.inv ? 1 - v : v; EL[k].out.textContent = EL[k].c.fmt(v); }
 for(const k in SG) SG[k].forEach(([b, v]) => { b.classList.toggle("on", A[k] === v); b.setAttribute("aria-pressed", String(A[k] === v)); });
 for(const [el, f] of VIS) el.hidden = !f();
 if(typeof rolagem === "function") rolagem(); }
@@ -1099,7 +1085,7 @@ document.getElementById("ajPad").addEventListener("click", () => { ativa = null;
 
 
 
-let EST = null;
+let EST = null, estInt = 0;
 
 
 function congelar(v){ v = !!v; if(v === FRZ) return; FRZ = v; if(FRZ){ EST = null; SA = RS; TA = TR; } pedir(); } 
@@ -1110,11 +1096,13 @@ EST = {}; for(const k in p) if(k in PADRAO && !(k in { claro: 1, rotulo: 1, said
 for(const k in EST_ESC) if(k in EST && EST[k] !== A[k]) escolher(k, EST[k]);
 pedir(); }
 function passoEstado(dt){ if(!EST) return false;
+
+estInt += dt; const vezInt = estInt > 0.03, fi = Math.max(1 - Math.exp(-estInt*4), 0.08); if(vezInt) estInt = 0;
 const f = 1 - Math.exp(-dt*4); let falta = false, cam = false, enq = false;
 for(const k in EST){ const v = EST[k]; if(typeof v !== "number" || !isFinite(v) || k in EST_ESC) continue;
 if(typeof A[k] !== "number"){ if(k === "linhas") linhas(v); A[k] = v; continue; }
 const a = A[k];
-if(k in EST_INT){ const nv = Math.round(a + (v - a)*Math.max(f, 0.08)); if(nv !== a){ falta = true; if(k === "linhas") linhas(nv); A[k] = nv; } continue; }
+if(k in EST_INT){ const nv = Math.round(a + (v - a)*fi); if(nv !== a){ falta = true; if(!vezInt) continue; if(k === "linhas") linhas(nv); A[k] = nv; } continue; }
 let d = v - a; if(k === "giro"){ d = ((d + 180) % 360 + 360) % 360 - 180; }
 if(Math.abs(d) < 1e-4){ continue; }
 falta = true; const nv = Math.abs(d)*f < 1e-4 ? a + d : a + d*f;
@@ -1166,10 +1154,14 @@ const ant = {}; for(const k in p) if(k in A) ant[k] = A[k];
 const e0 = EST, f0 = FRZ, s0 = SOP; FRZ = false;
 const aplica = o => { estado(o); for(let i = 0; i < 6 && EST; i++) passoEstado(10); EST = null; };
 let r = null; try { aplica(p); SOP = 1; quadro(mostrada(pos)); r = medirDesenho(); } catch(_){}
-SOP = s0; aplica(ant); quadro(mostrada(pos)); EST = e0; FRZ = f0; return r; }
+SOP = s0; aplica(ant); EST = e0; FRZ = f0;
+
+if(!refazer){ refazer = true; queueMicrotask(() => { if(refazer){ refazer = false; quadro(mostrada(pos)); } }); }
+return r; }
+let refazer = false;
 window.absBloco = { _teste: p => { if(p != null){ pos = p; pedir(); } return { VB: [...VB], GV: [...GV], GD, L, WV, pos }; }, 
 ponteiro: (x, y) => api({ ponteiro: { x, y } }), sair: () => api({ ponteiro: null }),
 arrasto: m => api({ arrasto: m }), centro: () => api({ centro: 1 }), reacao: () => MI,
-rolagem: s => api({ rolagem: s }), saida: t => api({ saida: t }), peca: (n, suave) => api({ peca: n, suave }), visivel: v => api({ visivel: !!v }), acordar: () => api({ acordar: 1 }), rolagemAgora: () => ({ SA, RS, RZ, RO, RD }), config: configAgora, carregar, estado: p => api({ estado: p }), congelar: v => api({ congelar: !!v }), estadoJa: p => api({ estadoJa: p }), congelado: () => FRZ, segurar: n => api({ segurar: n }), segurado: () => SEG, tique, caixa: caixaDe, ja: () => { off = mostrada(pos); quadro(off); }, aplicar: o => aplicarConfig(o) };
+rolagem: s => api({ rolagem: s }), saida: t => api({ saida: t }), peca: (n, suave) => api({ peca: n, suave }), visivel: v => api({ visivel: !!v }), acordar: () => api({ acordar: 1 }), rolagemAgora: () => ({ SA, RS, RZ, RO, RD }), config: configAgora, carregar, estado: p => api({ estado: p }), congelar: v => api({ congelar: !!v }), estadoJa: p => api({ estadoJa: p }), congelado: () => FRZ, segurar: n => api({ segurar: n }), segurado: () => SEG, tique, caixa: caixaDe, ja: () => { off = mostrada(pos); refazer = false; quadro(off); jaFez = true; jaEm = performance.now(); }, aplicar: o => aplicarConfig(o) };
 addEventListener("message", e => { const d = e.data; if(d && typeof d === "object" && d.absBloco) api(d.absBloco); });
 })();
