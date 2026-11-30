@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://absholding.com.br/sitemap.xml
