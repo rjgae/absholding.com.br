@@ -851,7 +851,7 @@ if(document.activeElement !== EL[k].inp) EL[k].inp.value = EL[k].c.inv ? 1 - val
 pedir();
 }
 atualizar();
-const bt = document.getElementById("ajBt"), painel = document.getElementById("aj");
+const painel = document.getElementById("aj");
 
 function medirPainel(){
 livre = (!painel.hidden && Wc < 600) ? Math.max(0, Hc - painel.getBoundingClientRect().top + 8) : 0;
@@ -862,7 +862,6 @@ enquadrar(); pedir();
 }
 let livreAnt = 0;
 if("ResizeObserver" in window) new ResizeObserver(() => { if(!painel.hidden) medirPainel(); }).observe(painel);
-bt.addEventListener("click", () => { const abrir = painel.hidden; painel.hidden = !abrir; bt.setAttribute("aria-expanded", String(abrir)); medirPainel(); });
 document.getElementById("ajPad").addEventListener("click", () => {
 comprimento(PADRAO.comp); distancia(PADRAO.dist); Object.assign(A, PADRAO); YBASE = YBASE0*A.base; girar(A.giro); aplicarIncl(); linhas(linhasPadrao()); enquadrar();
 escolher("claro", PADRAO.claro); escolher("rotulo", PADRAO.rotulo); escolher("onda", PADRAO.onda); escolher("vista", PADRAO.vista);
