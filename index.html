@@ -893,7 +893,13 @@ if (secaoVista && !RODA && livre()) { primeiroSetor(); segurarSetor(); } }, { th
 addEventListener('message', function (e) { if (!f || e.source !== f.contentWindow || !e.data || typeof e.data.absBlocoPeca !== 'number') return;
 var n = e.data.absBlocoPeca; if (SETORES.length || !(n >= 0 && n <= 6) || setorSob >= 0 || setorFixo >= 0 || setorAuto >= 0 || !secaoVista || rot.fora) return;
 if (n !== pecaAtual) marcarSetor(n); });
-return { rot: rot, aplicar: aplicarRoteiro, velho: function () { rotVelho = true; }, redimensionou: redimensionou, recomecar: function () { kfUltimo = ''; },
+
+function recarregou() {
+nvUlt = ''; pilarUlt = -1; kfUltimo = ''; if (!visto) bloco({ visivel: false });
+var n = setorSob >= 0 ? setorSob : setorFixo >= 0 ? setorFixo : setorAuto, a = blocoApi();
+if (secaoVista && n >= 0) { try { if (a && a.peca) a.peca(relevoDe(n), false); } catch (_) {} segurarSetor(); }
+aplicarRoteiro(); }
+return { rot: rot, recarregou: recarregou, aplicar: aplicarRoteiro, velho: function () { rotVelho = true; }, redimensionou: redimensionou, recomecar: function () { kfUltimo = ''; },
 visto: function () { return visto; }, pararAnim: pararAnim, formaDe: formaDe, soltarSetores: soltarSetores,
 escolherAuto: escolherAuto, segurarSetor: segurarSetor };
 }
@@ -960,6 +966,7 @@ if (window.ResizeObserver) new ResizeObserver(tintas).observe(document.body);
 addEventListener('load', tintas);
  
 var f = document.getElementById('grafismo'), d = null, w = null, blocoOk = false;
+var docOk = null, docEst = null; 
 function kfPrimeiro(g) { return absRoteiro.primeiro(g, GRAF_CEL); }
 function cfgForma(c, p) { return absRoteiro.cfgForma(c, p); }
 if (f) {
@@ -986,15 +993,16 @@ cada(g.querySelectorAll('button'), function (b) { if (b.textContent.trim() === t
 function pausarSeCalmo() { if (!calmo) return; var p = d.querySelector('.aj-ac'); if (p && /pausar/.test(p.textContent)) p.click(); }
 function preparar() {
 try { d = f.contentDocument; w = f.contentWindow; } catch (_) { return; }
-if (f.dataset.ok || !d || !d.getElementById('tela')) return;
+if (!d || d === docOk || !d.getElementById('tela')) return;
+if (d !== docEst) { docEst = d;
 d.documentElement.classList.add('site-fechado');
 var st = d.createElement('style'); st.textContent = CSS; d.head.appendChild(st);
-var fs_ = document.getElementById('fonte-satoshi'); if (fs_) { var sf = d.createElement('style'); sf.textContent = fs_.textContent; d.head.appendChild(sf); }
+var fs_ = document.getElementById('fonte-satoshi'); if (fs_) { var sf = d.createElement('style'); sf.textContent = fs_.textContent; d.head.appendChild(sf); } }
 clicarOpcao('fundo', 'claro'); clicarOpcao('nome da peça', 'não'); pausarSeCalmo();
 
 if (!d.documentElement.classList.contains('claro')) return;
-f.dataset.ok = '1'; f.classList.add('pronto'); blocoOk = true;
-ligarReacao();
+var outra = !!docOk; docOk = d; f.dataset.ok = '1'; f.classList.add('pronto'); blocoOk = true;
+if (outra) R.recarregou(); else ligarReacao(); 
 }
 function bloco(o) { if (!w) return; try { if (w.absBloco) { var a = w.absBloco;
 if (o.estadoJa && a.estadoJa) a.estadoJa(o.estadoJa);
@@ -1033,7 +1041,7 @@ var KF = (Array.isArray(GRAF.kf) ? GRAF.kf : []).filter(function (k) { return k 
 var KF_TEMPO = +GRAF.kfTempo >= 0.2 && +GRAF.kfTempo <= 4 ? +GRAF.kfTempo : 1.2;
 
 var R = absRoteiro({ f: f, w: function () { return w; }, bloco: bloco, calmo: calmo, cel: GRAF_CEL,
-ok: function () { return blocoOk; }, kf: function () { return KF; }, tempo: function () { return KF_TEMPO; }, pedirRolagem: pedirRolagem, puxar: function (ms) { puxarQuadros(ms); }, ciclo: false }); 
+ok: function () { return blocoOk && f.contentDocument === docOk; }, kf: function () { return KF; }, tempo: function () { return KF_TEMPO; }, pedirRolagem: pedirRolagem, puxar: function (ms) { puxarQuadros(ms); }, ciclo: false }); 
 function aplicarRoteiro() { if (R) R.aplicar(); }
 
 addEventListener('absidioma', vestir, true); 
