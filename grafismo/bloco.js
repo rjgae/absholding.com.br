@@ -263,7 +263,7 @@ return RS !== SA || TR !== TA;
 }
 function prepOnda(){ 
 WA = A.onda ? A.ondaF*RO : 0; if(!WA) return;
-for(let i=0;i<3;i++){ const lam = A.ondaC*OD[i][2], k = 2*Math.PI/lam, c = 9*A.ondaV*Math.sqrt(lam/60);
+for(let i=0;i<3;i++){ const lam = A.ondaC*OD[i][2], k = 2*Math.PI/lam, c = 9*Math.sqrt(lam/60);
 OK[i] = k; OX[i] = k*OD[i][0]; OZ[i] = k*OD[i][1]; OP[i] = k*c*tOnda; } }
 function onda(x, tf){ const z = tf*DEP/(NT-1);
 return OD[0][3]*Math.sin(OX[0]*x + OZ[0]*z - OP[0]) + OD[1][3]*Math.sin(OX[1]*x + OZ[1]*z - OP[1])
@@ -639,7 +639,7 @@ VIVO = quieto ? Math.max(0, VIVO - Math.min(0.1, dt)/1.5) : noSite() ? Math.min(
 const corre = !pausado && !FRZ && !SEG && VIVO > 0, ondula = A.onda && !FRZ && !CALMO && VIVO > 0;
 if(corre){ pos += dt*VEL*A.vel*VIVO; if(PALVO !== null) PALVO += dt*VEL*A.vel*VIVO; }
 const indo = passoPeca(Math.min(0.1, dt)) | passoEstado(Math.min(0.1, dt));
-if(ondula) tOnda += Math.min(0.1, dt)*VIVO;
+if(ondula) tOnda += Math.min(0.1, dt)*VIVO*A.ondaV;
 ant = (!corre && ab === abAlvo && !ondula && RS === SA && !indo) ? null : ts;
 if(ab !== abAlvo){ const d = Math.min(0.1, dt)/0.32; ab = abAlvo > ab ? Math.min(abAlvo, ab + d) : Math.max(abAlvo, ab - d); enquadrar(); }
 const mexe = passoMouse(dt > 0 ? Math.min(0.1, dt) : 1/60), rola = passoRolagem(Math.min(0.1, dt));
@@ -1152,7 +1152,7 @@ function caixaDe(p){ if(!p || typeof p !== "object" || !Wc || !Hc) return null;
 const ant = {}; for(const k in p) if(k in A) ant[k] = A[k];
 const e0 = EST, f0 = FRZ, s0 = SOP; FRZ = false;
 const aplica = o => { estado(o); for(let i = 0; i < 6 && EST; i++) passoEstado(10); EST = null; };
-let r = null; try { aplica(p); SOP = 1; quadro(mostrada(pos)); r = medirDesenho(); } catch(_){}
+let r = null; const tw = tOnda; try { aplica(p); SOP = 1; tOnda *= A.ondaV; quadro(mostrada(pos)); r = medirDesenho(); } catch(_){} tOnda = tw;
 SOP = s0; aplica(ant); EST = e0; FRZ = f0;
 
 if(!refazer){ refazer = true; queueMicrotask(() => { if(refazer){ refazer = false; quadro(mostrada(pos)); } }); }
